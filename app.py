@@ -405,4 +405,4 @@ st.sidebar.divider()
 
 st.sidebar.success("SQLite Database Connected")
 
-st.sidebar.caption("CityWatch AI | Version 8.0")
+st.sidebar.caption("CityWatch AI | Version 9.0")
