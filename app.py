@@ -63,23 +63,67 @@ def review_event(event_id):
             """, (event_id,))
 
 
+# ADVANCED FILTERING
+
+def filter_events(data):
+
+    a, b, c = st.columns(3)
+
+    camera = a.selectbox(
+        "Camera",
+        ["All"] + sorted(data["Camera"].unique().tolist())
+    )
+
+    event = b.selectbox(
+        "Event Type",
+        ["All"] + sorted(data["Event"].unique().tolist())
+    )
+
+    status = c.selectbox(
+        "Review Status",
+        ["All", "Pending", "Reviewed"]
+    )
+
+    filtered = data.copy()
+
+    if camera != "All":
+        filtered = filtered[filtered["Camera"] == camera]
+
+    if event != "All":
+        filtered = filtered[filtered["Event"] == event]
+
+    if status != "All":
+        filtered = filtered[filtered["Status"] == status]
+
+    return filtered
+
+
+# INITIALIZE SYSTEM
+
 initialize_database()
 df = load_events()
 
-# USER INTERFACE
-
 st.title("🏙️ CityWatch AI")
+
 st.caption("Smart CCTV Event Analysis System")
-st.info("Simulation Mode - Fictional Event Data")
+
+st.info("Simulation Mode - Fictional and Sample Video Data")
 
 st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Select Module",
-    ["Dashboard", "Event Analysis",
-     "Event Records", "Event Review",
-     "Motion Detection", "Reports"]
+    [
+        "Dashboard",
+        "Event Analysis",
+        "Event Records",
+        "Event Review",
+        "Motion Detection",
+        "Event Timeline",
+        "Reports"
+    ]
 )
+
 
 # DASHBOARD
 
@@ -97,8 +141,20 @@ if page == "Dashboard":
     st.subheader("Event Statistics")
     st.bar_chart(df["Event"].value_counts())
 
-    st.subheader("Recent Events")
+    st.subheader("Event Distribution by Camera")
+    st.bar_chart(df["Camera"].value_counts())
+
+    st.subheader("Review Progress")
+
+    reviewed = (df["Status"] == "Reviewed").sum()
+    progress = float(reviewed / len(df)) if len(df) else 0.0
+
+    st.progress(progress)
+    st.write(f"{progress * 100:.1f}% of events reviewed")
+
+    st.subheader("Event Records")
     st.dataframe(df, hide_index=True)
+
 
 # EVENT ANALYSIS
 
@@ -115,24 +171,35 @@ elif page == "Event Analysis":
     st.subheader("Review Status")
     st.bar_chart(df["Status"].value_counts())
 
+
 # EVENT RECORDS
 
 elif page == "Event Records":
 
-    st.header("Search Event Records")
+    st.header("Search and Filter Events")
 
-    search = st.text_input("Search camera or event type")
+    filtered = filter_events(df)
 
-    filtered = df[
-        df["Camera"].str.contains(
+    search = st.text_input(
+        "Search camera, event type or event ID"
+    )
+
+    filtered = filtered[
+        filtered["Camera"].str.contains(
             search, case=False, regex=False
         ) |
-        df["Event"].str.contains(
+        filtered["Event"].str.contains(
+            search, case=False, regex=False
+        ) |
+        filtered["Event ID"].str.contains(
             search, case=False, regex=False
         )
     ]
 
+    st.metric("Matching Records", len(filtered))
+
     st.dataframe(filtered, hide_index=True)
+
 
 # EVENT REVIEW
 
@@ -143,9 +210,11 @@ elif page == "Event Review":
     pending = df[df["Status"] == "Pending"]
 
     if pending.empty:
+
         st.success("All events have been reviewed!")
 
     else:
+
         st.dataframe(pending, hide_index=True)
 
         selected = st.selectbox(
@@ -154,13 +223,124 @@ elif page == "Event Review":
         )
 
         if st.button("Mark as Reviewed"):
+
             review_event(selected)
             st.rerun()
+
 
 # MOTION DETECTION
 
 elif page == "Motion Detection":
+
     render_motion_page()
+
+
+# EVENT TIMELINE
+
+elif page == "Event Timeline":
+
+    st.header("Event Timeline")
+
+    source = st.selectbox(
+        "Select Event Source",
+        [
+            "Fictional Clock Events",
+            "Synthetic Demo",
+            "Uploaded Sample Videos"
+        ]
+    )
+
+    if source == "Fictional Clock Events":
+
+        timeline = df[
+            df["Event ID"].str.startswith("E")
+        ].copy()
+
+        clock = pd.to_datetime(
+            timeline["Time"],
+            format="%H:%M",
+            errors="coerce"
+        )
+
+        axis = "Minutes since midnight"
+
+        timeline[axis] = (
+            clock.dt.hour * 60 + clock.dt.minute
+        )
+
+    else:
+
+        if source == "Synthetic Demo":
+
+            timeline = df[
+                df["Event ID"].str.startswith("DEMO-")
+            ].copy()
+
+        else:
+
+            timeline = df[
+                df["Event ID"].str.startswith("VIDEO-")
+            ].copy()
+
+            if not timeline.empty:
+
+                timeline["Video Source"] = (
+                    timeline["Event ID"]
+                    .str.rsplit("-MOTION-", n=1)
+                    .str[0]
+                )
+
+                selected_video = st.selectbox(
+                    "Select Sample Video",
+                    timeline["Video Source"].unique().tolist(),
+                    format_func=lambda value: value[:20]
+                )
+
+                timeline = timeline[
+                    timeline["Video Source"] == selected_video
+                ].copy()
+
+        axis = "Seconds into video"
+
+        timeline[axis] = pd.to_numeric(
+            timeline["Time"].str.extract(
+                r"\+(\d+(?:\.\d+)?)s"
+            )[0],
+            errors="coerce"
+        )
+
+    timeline = filter_events(timeline)
+
+    timeline = timeline.dropna(
+        subset=[axis]
+    ).sort_values(axis)
+
+    st.metric("Timeline Events", len(timeline))
+
+    if timeline.empty:
+
+        st.info("No matching events found.")
+
+    else:
+
+        st.subheader("Timeline Visualization")
+
+        st.scatter_chart(
+            timeline,
+            x=axis,
+            y="Camera",
+            color="Status"
+        )
+
+        st.subheader("Chronological Event Records")
+
+        st.dataframe(
+            timeline[
+                ["Time", "Camera", "Event", "Status", "Event ID"]
+            ],
+            hide_index=True
+        )
+
 
 # REPORTS
 
@@ -168,15 +348,24 @@ elif page == "Reports":
 
     st.header("Generate Reports")
 
-    st.dataframe(df, hide_index=True)
+    filtered = filter_events(df)
+
+    st.metric("Report Records", len(filtered))
+
+    st.dataframe(filtered, hide_index=True)
 
     st.download_button(
         "Download CSV Report",
-        df.to_csv(index=False),
+        filtered.to_csv(index=False),
         file_name="citywatch_report.csv",
         mime="text/csv"
     )
 
+
+# SIDEBAR STATUS
+
 st.sidebar.divider()
+
 st.sidebar.success("SQLite Database Connected")
-st.sidebar.caption("CityWatch AI | Version 5.0")
+
+st.sidebar.caption("CityWatch AI | Version 6.0")
