@@ -1,3 +1,5 @@
 streamlit
 pandas
 opencv-python-headless
+scikit-learn
+numpy

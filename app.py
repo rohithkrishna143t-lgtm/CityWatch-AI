@@ -3,6 +3,7 @@ import pandas as pd
 import sqlite3
 from contextlib import closing
 from motion import render_motion_page
+from ml_model import render_ml_page
 
 st.set_page_config(
     page_title="CityWatch AI",
@@ -123,6 +124,7 @@ page = st.sidebar.radio(
         "Event Review",
         "Motion Detection",
         "Event Timeline",
+        "Machine Learning",
         "Reports"
     ]
 )
@@ -375,6 +377,10 @@ elif page == "Event Timeline":
 
 # REPORTS
 
+elif page == "Machine Learning":
+
+    render_ml_page()
+
 elif page == "Reports":
 
     st.header("Generate Reports")
@@ -399,4 +405,4 @@ st.sidebar.divider()
 
 st.sidebar.success("SQLite Database Connected")
 
-st.sidebar.caption("CityWatch AI | Version 7.0")
+st.sidebar.caption("CityWatch AI | Version 8.0")
