@@ -5,12 +5,14 @@ import pandas as pd
 import tempfile
 import os
 import sqlite3
+import hashlib
 from contextlib import closing
 
 
 # MOTION DETECTION
 
 def detect_motion(frames, fps):
+
     previous = None
     events = []
     last_second = -1
@@ -21,11 +23,7 @@ def detect_motion(frames, fps):
             break
 
         frame = cv2.resize(frame, (320, 180))
-
-        gray = cv2.cvtColor(
-            frame, cv2.COLOR_BGR2GRAY
-        )
-
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         gray = cv2.GaussianBlur(gray, (5, 5), 0)
 
         if previous is not None:
@@ -56,12 +54,15 @@ def detect_motion(frames, fps):
 
         previous = gray
 
+    if previous is None:
+        raise ValueError("No readable video frames found.")
+
     return events
 
 
-# DATABASE INTEGRATION
+# DATABASE STORAGE
 
-def save_motion_events(results):
+def save_motion_events(results, source="DEMO"):
 
     with closing(sqlite3.connect("citywatch.db")) as conn:
 
@@ -81,7 +82,13 @@ def save_motion_events(results):
 
                 seconds = record["Time (seconds)"]
 
-                event_id = f"DEMO-MOTION-{seconds:.2f}"
+                event_id = f"{source}-MOTION-{seconds:.2f}"
+
+                event_type = (
+                    "Motion (Synthetic)"
+                    if source == "DEMO"
+                    else "Motion (Uploaded Sample)"
+                )
 
                 conn.execute("""
                     INSERT OR IGNORE INTO events
@@ -90,7 +97,7 @@ def save_motion_events(results):
                 """, (
                     event_id,
                     "CAM-01",
-                    "Motion (Synthetic)",
+                    event_type,
                     f"Video +{seconds:.2f}s",
                     "Pending"
                 ))
@@ -100,15 +107,14 @@ def save_motion_events(results):
     return added
 
 
-# SYNTHETIC DEMO VIDEO
+# SYNTHETIC DEMO
 
 def demo_frames():
 
     for i in range(60):
 
         frame = np.zeros(
-            (180, 320, 3),
-            dtype=np.uint8
+            (180, 320, 3), dtype=np.uint8
         )
 
         x = 20 + min(max(i - 10, 0), 25) * 8
@@ -124,7 +130,7 @@ def demo_frames():
         yield frame
 
 
-# VIDEO ANALYSIS
+# UPLOADED VIDEO ANALYSIS
 
 def analyze_video(uploaded_file):
 
@@ -141,12 +147,12 @@ def analyze_video(uploaded_file):
     try:
 
         if not cap.isOpened():
-            raise ValueError("Unable to open video")
+            raise ValueError("Unable to open video.")
 
         fps = cap.get(cv2.CAP_PROP_FPS)
 
         if not np.isfinite(fps) or fps <= 0:
-            raise ValueError("Invalid video frame rate")
+            raise ValueError("Invalid video frame rate.")
 
         def frames():
 
@@ -177,40 +183,21 @@ def render_motion_page():
         "Use synthetic or permitted non-identifying videos only."
     )
 
+    st.caption(
+        "Maximum file size: 50 MB | Analysis: first 30 seconds"
+    )
+
     uploaded = st.file_uploader(
         "Upload Sample Video",
         type=["mp4", "avi", "mov"]
     )
 
     results = None
-
-    # DEMO TEST AND DATABASE STORAGE
+    source = "DEMO"
 
     if st.button("Run Demo Test"):
 
         results = detect_motion(demo_frames(), 10)
-
-        try:
-
-            added = save_motion_events(results)
-
-            if added > 0:
-
-                st.success(
-                    f"{added} new motion records saved to SQLite!"
-                )
-
-            else:
-
-                st.info(
-                    "No new records. Demo events already exist."
-                )
-
-        except sqlite3.Error as error:
-
-            st.error(f"Database error: {error}")
-
-    # UPLOADED VIDEO PROCESSING
 
     if uploaded is not None:
 
@@ -226,13 +213,15 @@ def render_motion_page():
 
                     with st.spinner("Processing video..."):
 
+                        source = "VIDEO-" + hashlib.sha256(
+                            uploaded.getvalue()
+                        ).hexdigest()
+
                         results = analyze_video(uploaded)
 
-                except ValueError as error:
+                except (ValueError, OSError, cv2.error) as error:
 
                     st.error(str(error))
-
-    # DISPLAY RESULTS
 
     if results is not None:
 
@@ -240,11 +229,50 @@ def render_motion_page():
 
         if results:
 
+            try:
+
+                added = save_motion_events(results, source)
+
+                if added > 0:
+
+                    st.success(
+                        f"{added} new motion records saved to SQLite!"
+                    )
+
+                else:
+
+                    st.info(
+                        "No new records. These events already exist."
+                    )
+
+            except sqlite3.Error as error:
+
+                st.error(f"Database error: {error}")
+
             st.success("Motion detected successfully!")
 
+            result_df = pd.DataFrame(results)
+
+            st.subheader("Detected Events")
+
             st.dataframe(
-                pd.DataFrame(results),
+                result_df,
                 hide_index=True
+            )
+
+            st.subheader("Motion Intensity Graph")
+
+            st.line_chart(
+                result_df.set_index("Time (seconds)")[
+                    "Changed Pixels (%)"
+                ]
+            )
+
+            st.download_button(
+                "Download Motion Analysis",
+                result_df.to_csv(index=False),
+                file_name="motion_analysis.csv",
+                mime="text/csv"
             )
 
         else:

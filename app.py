@@ -179,4 +179,4 @@ elif page == "Reports":
 
 st.sidebar.divider()
 st.sidebar.success("SQLite Database Connected")
-st.sidebar.caption("CityWatch AI | Version 4.0")
+st.sidebar.caption("CityWatch AI | Version 5.0")
