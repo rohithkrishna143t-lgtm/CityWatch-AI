@@ -109,7 +109,10 @@ st.caption("Smart CCTV Event Analysis System")
 
 st.info("Simulation Mode - Fictional and Sample Video Data")
 
-st.sidebar.title("Navigation")
+st.sidebar.title("🏙️ CityWatch AI")
+st.sidebar.caption("Smart Event Analytics System")
+st.sidebar.divider()
+st.sidebar.header("Navigation")
 
 page = st.sidebar.radio(
     "Select Module",
@@ -133,17 +136,45 @@ if page == "Dashboard":
 
     a, b, c, d = st.columns(4)
 
-    a.metric("Demo Cameras", df["Camera"].nunique())
-    b.metric("Total Events", len(df))
-    c.metric("Pending", (df["Status"] == "Pending").sum())
-    d.metric("Reviewed", (df["Status"] == "Reviewed").sum())
+    a.metric(
+        "📹 Demo Cameras",
+        df["Camera"].nunique(),
+        border=True
+    )
 
-    st.subheader("Event Statistics")
-    st.bar_chart(df["Event"].value_counts())
+    b.metric(
+        "📊 Total Events",
+        len(df),
+        border=True
+    )
 
-    st.subheader("Event Distribution by Camera")
-    st.bar_chart(df["Camera"].value_counts())
+    c.metric(
+        "⏳ Pending Review",
+        (df["Status"] == "Pending").sum(),
+        border=True
+    )
 
+    d.metric(
+        "✅ Reviewed",
+        (df["Status"] == "Reviewed").sum(),
+        border=True
+    )
+
+    left, right = st.columns(2)
+
+    with left:
+        st.subheader("Event Statistics")
+        st.bar_chart(
+            df["Event"].value_counts(),
+            color="#22D3EE"
+        )
+
+    with right:
+        st.subheader("Camera Analytics")
+        st.bar_chart(
+            df["Camera"].value_counts(),
+            color="#818CF8"
+        )
     st.subheader("Review Progress")
 
     reviewed = (df["Status"] == "Reviewed").sum()
@@ -368,4 +399,4 @@ st.sidebar.divider()
 
 st.sidebar.success("SQLite Database Connected")
 
-st.sidebar.caption("CityWatch AI | Version 6.0")
+st.sidebar.caption("CityWatch AI | Version 7.0")
