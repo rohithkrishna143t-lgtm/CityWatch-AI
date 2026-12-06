@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 from contextlib import closing
+from motion import render_motion_page
 
 st.set_page_config(
     page_title="CityWatch AI",
@@ -76,7 +77,8 @@ st.sidebar.title("Navigation")
 page = st.sidebar.radio(
     "Select Module",
     ["Dashboard", "Event Analysis",
-     "Event Records", "Event Review", "Reports"]
+     "Event Records", "Event Review",
+     "Motion Detection", "Reports"]
 )
 
 # DASHBOARD
@@ -155,6 +157,11 @@ elif page == "Event Review":
             review_event(selected)
             st.rerun()
 
+# MOTION DETECTION
+
+elif page == "Motion Detection":
+    render_motion_page()
+
 # REPORTS
 
 elif page == "Reports":
@@ -172,4 +179,4 @@ elif page == "Reports":
 
 st.sidebar.divider()
 st.sidebar.success("SQLite Database Connected")
-st.sidebar.caption("CityWatch AI | Version 3.0")
+st.sidebar.caption("CityWatch AI | Version 4.0")
